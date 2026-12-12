@@ -278,13 +278,33 @@
   // Keep the name field following the letter (date + subject) while
   // Charuka has not typed his own name. Debounced: it runs on edits.
   let docNameRefreshTimer = null;
+  let docNameLastError = '';
   function refreshDocName() {
     if (!docNameAuto) return;
     clearTimeout(docNameRefreshTimer);
     docNameRefreshTimer = setTimeout(() => {
-      if (docNameAuto) docNameInput.value = defaultDocName();
+      if (!docNameAuto) return;
+      try {
+        docNameInput.value = defaultDocName();
+        docNameLastError = '';
+      } catch (e) {
+        docNameLastError = String(e && e.message || e);
+      }
     }, 300);
   }
+  // Diagnostics hook (console: SLM.nameState()) for support checks.
+  window.SLM = {
+    nameState: () => {
+      let subject = '', computed = '', err = docNameLastError;
+      try { subject = letterSubject(); } catch (e) { err = String(e && e.message || e); }
+      try { computed = defaultDocName(); } catch (e) { err = String(e && e.message || e); }
+      return {
+        auto: docNameAuto, field: docNameInput.value, subject, computed,
+        lang: letterLang, font: selLetterFont.value, error: err,
+        settings: localStorage.getItem(LS_SETTINGS)
+      };
+    }
+  };
 
   function currentExportName() {
     const raw = docNameAuto ? defaultDocName() : ((docNameInput.value || '').trim() || defaultDocName());
