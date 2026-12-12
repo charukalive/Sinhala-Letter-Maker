@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sinhala-font-studio-v27-share-pdf';
+const CACHE_NAME = 'sinhala-font-studio-v28-subject-name';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

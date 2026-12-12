@@ -184,20 +184,111 @@
   }
   // ---- Export file name ----
   // The name field sits beside the Print/Share buttons. Untouched,
-  // it defaults to "<21st November> Letter AWC" for today's date,
-  // and repeat exports of that default add (1), (2), … like Hugo
-  // asked. A name he types himself is used exactly as typed.
+  // it defaults to "<12th December 2026> AWC - <subject>", where the
+  // subject is taken from the letter itself: the first line that is
+  // bold AND underlined (how Charuka marks the subject), English or
+  // Unicode Sinhala exactly as typed. Repeat exports of the same
+  // default add (1), (2), …; a name he types himself is used exactly.
   let docNameAuto = true;
+
+  function stripSubjectMarkup(line) {
+    return (line || '')
+      .replace(/^\s*\*\s+/, '')
+      .replace(/^\s*●\s*/, '')
+      .replace(/\*([^*\n]+)\*/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^"(.*)"$/, '$1');
+  }
+
+  // Resolve one detected subject line's segments back to the Unicode
+  // text Charuka typed. English/Unicode mode: the preview text is
+  // already as-typed. Legacy-font mode: the preview holds FM/ISI
+  // encoded text, so match it against the source lines rendered the
+  // same way and take the source line (exact Unicode); back-convert
+  // only if no source line matches.
+  function subjectLineUnicode(segs) {
+    const fontChoice = selLetterFont.value;
+    if (letterLang === 'en' || fontChoice === 'unicode') {
+      return stripSubjectMarkup(segs.map(s => s.text).join(''));
+    }
+    const norm = (t) => t.replace(/\s+/g, ' ').trim();
+    const fmText = norm(segs.map(s => s.text).join(''));
+    let containment = '';
+    for (const rawLine of (inputText.value || '').split('\n')) {
+      if (!rawLine.trim()) continue;
+      const cand = norm(fragmentSegments(renderTextToHtml(rawLine)).map(s => s.text).join(''));
+      if (!cand) continue;
+      if (cand === fmText) return stripSubjectMarkup(rawLine);
+      if (!containment && fmText.length >= 4 && (cand.includes(fmText) || fmText.includes(cand))) {
+        containment = stripSubjectMarkup(rawLine);
+      }
+    }
+    if (containment) return containment;
+    const backFn = fontChoice === 'IsiAbhaya' ? isiToUnicode : fmToUnicode;
+    return stripSubjectMarkup(segs.map(s => (s.latin ? s.text : backFn(s.text))).join(''));
+  }
+
+  function letterSubject() {
+    let frags;
+    try { frags = collectLineHtml(letterBodyRendered); } catch (e) { return ''; }
+    const parsed = frags.map(frag => {
+      if (frag.includes('page-break-marker')) return null;
+      if (!/<(b|strong|u)[\s>]/i.test(frag)) return null;
+      const segs = fragmentSegments(frag).filter(s => s.text && s.text.trim());
+      return segs.length ? segs : null;
+    });
+    let idx = parsed.findIndex(segs => segs && segs.some(s => s.bold && s.underline));
+    let mode = 'bu';
+    if (idx === -1) { idx = parsed.findIndex(segs => segs && segs.some(s => s.underline)); mode = 'u'; }
+    if (idx === -1) { idx = parsed.findIndex(segs => segs && segs.every(s => s.bold)); mode = 'b'; }
+    if (idx === -1) return '';
+    const lines = [];
+    for (let i = idx; i < parsed.length; i++) {
+      const segs = parsed[i];
+      if (!segs) break;
+      if (i > idx && !segs.every(s => s.bold && s.underline)) break;
+      const take = mode === 'bu' ? segs.filter(s => s.bold && s.underline)
+        : mode === 'u' ? segs.filter(s => s.underline)
+        : segs;
+      if (!take.length) break;
+      lines.push(take);
+      if (mode !== 'bu') break;
+    }
+    let subject = lines.map(subjectLineUnicode).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    if (subject.length > 100) {
+      subject = subject.slice(0, 100);
+      const cut = subject.lastIndexOf(' ');
+      if (cut > 40) subject = subject.slice(0, cut);
+      subject = subject.trim();
+    }
+    return subject;
+  }
+
   function defaultDocName() {
     const d = new Date();
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const day = d.getDate();
     const ord = (day % 10 === 1 && day !== 11) ? 'st' : (day % 10 === 2 && day !== 12) ? 'nd' : (day % 10 === 3 && day !== 13) ? 'rd' : 'th';
-    return `${day}${ord} ${months[d.getMonth()]} Letter AWC`;
+    const base = `${day}${ord} ${months[d.getMonth()]} ${d.getFullYear()} AWC`;
+    const subject = letterSubject();
+    return subject ? `${base} - ${subject}` : base;
   }
+
+  // Keep the name field following the letter (date + subject) while
+  // Charuka has not typed his own name. Debounced: it runs on edits.
+  let docNameRefreshTimer = null;
+  function refreshDocName() {
+    if (!docNameAuto) return;
+    clearTimeout(docNameRefreshTimer);
+    docNameRefreshTimer = setTimeout(() => {
+      if (docNameAuto) docNameInput.value = defaultDocName();
+    }, 300);
+  }
+
   function currentExportName() {
-    const raw = (docNameInput.value || '').trim() || defaultDocName();
-    const clean = raw.replace(/[\\/:*?"<>|]/g, '').trim() || 'Letter';
+    const raw = docNameAuto ? defaultDocName() : ((docNameInput.value || '').trim() || defaultDocName());
+    const clean = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim() || 'Letter';
     if (!docNameAuto) return clean;
     let counts = {};
     try { counts = JSON.parse(localStorage.getItem('slm_name_counts') || '{}'); } catch (e) { /* ignore */ }
@@ -721,6 +812,7 @@
 
     updateEnglishHighlight();
     updateLetterEnding();
+    refreshDocName();
   }
 
   // Convert a short Unicode string (signatory name, copies line, heading)
@@ -944,6 +1036,7 @@
       sel.addRange(saved);
     }
     document.execCommand(command, false, null);
+    refreshDocName();
   }
 
   // Remember the cursor/selection inside the letter body: tapping a
@@ -2248,8 +2341,16 @@
   });
 
   docNameInput.addEventListener('input', () => {
-    docNameAuto = docNameInput.value.trim() === defaultDocName();
+    const v = docNameInput.value.trim();
+    docNameAuto = v === '' || v === defaultDocName();
     saveSettings();
+  });
+  docNameInput.addEventListener('blur', () => {
+    if (!docNameInput.value.trim()) {
+      docNameAuto = true;
+      docNameInput.value = defaultDocName();
+      saveSettings();
+    }
   });
 
   // Letter language: Sinhala (converted) or English (as typed)
