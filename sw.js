@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sinhala-font-studio-v31-subject-name';
+const CACHE_NAME = 'sinhala-font-studio-v32-subject-name';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

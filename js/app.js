@@ -279,7 +279,15 @@
   // Charuka has not typed his own name. Debounced: it runs on edits.
   let docNameRefreshTimer = null;
   let docNameLastError = '';
+  function updateNameDebug() {
+    const el = document.getElementById('slmDebug');
+    if (!el) return;
+    let subject = '';
+    try { subject = letterSubject(); } catch (e) { docNameLastError = String(e && e.message || e); }
+    el.textContent = `name-debug auto=${docNameAuto} subject="${subject}" field="${docNameInput.value}" err="${docNameLastError}"`;
+  }
   function refreshDocName() {
+    updateNameDebug();
     if (!docNameAuto) return;
     clearTimeout(docNameRefreshTimer);
     docNameRefreshTimer = setTimeout(() => {
@@ -290,6 +298,7 @@
       } catch (e) {
         docNameLastError = String(e && e.message || e);
       }
+      updateNameDebug();
     }, 300);
   }
   // Diagnostics hook (console: SLM.nameState()) for support checks.
