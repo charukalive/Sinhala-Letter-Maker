@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sinhala-font-studio-v32-subject-name';
+const CACHE_NAME = 'sinhala-font-studio-v33-subject-name';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -71,9 +71,13 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('.html') || url.pathname.endsWith('.json');
   // App code: network first, so the latest build is always used for
   // the app itself and for Print/PDF (cache is the offline fallback).
+  // cache: 'no-cache' forces revalidation — a plain fetch can return
+  // an HTTP-cached copy up to 10 minutes old (GitHub Pages headers),
+  // which once left app.js a build behind index.html.
   if (isCode) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-cache' })
+        .catch(() => fetch(event.request))
         .then((response) => {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
