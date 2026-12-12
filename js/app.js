@@ -279,15 +279,8 @@
   // Charuka has not typed his own name. Debounced: it runs on edits.
   let docNameRefreshTimer = null;
   let docNameLastError = '';
-  function updateNameDebug() {
-    const el = document.getElementById('slmDebug');
-    if (!el) return;
-    let subject = '';
-    try { subject = letterSubject(); } catch (e) { docNameLastError = String(e && e.message || e); }
-    el.textContent = `name-debug auto=${docNameAuto} subject="${subject}" field="${docNameInput.value}" err="${docNameLastError}"`;
-  }
   function refreshDocName() {
-    updateNameDebug();
+    if (!docNameAuto && !docNameInput.value.trim()) docNameAuto = true;
     if (!docNameAuto) return;
     clearTimeout(docNameRefreshTimer);
     docNameRefreshTimer = setTimeout(() => {
@@ -298,7 +291,6 @@
       } catch (e) {
         docNameLastError = String(e && e.message || e);
       }
-      updateNameDebug();
     }, 300);
   }
   // Diagnostics hook (console: SLM.nameState()) for support checks.
@@ -367,11 +359,13 @@
     const cont = document.getElementById('chkContHeader');
     if (cont && typeof st.contHeader === 'boolean') cont.checked = st.contHeader;
     if (typeof st.docNameAuto === 'boolean') docNameAuto = st.docNameAuto;
-    // Self-heal: a saved name that matches the automatic pattern
-    // (old "<21st November> Letter AWC" or new "<12th December 2026>
-    // AWC - <subject>") is a stale auto name from an earlier session,
-    // not a name Charuka typed — resume following the letter.
-    if (!docNameAuto && st.docName && /^\d{1,2}(st|nd|rd|th) [A-Z][a-z]+ (Letter AWC|\d{4} AWC( - .+)?)( \(\d+\))?$/.test(st.docName.trim())) {
+    // Self-heal: an empty saved name, or one matching the automatic
+    // pattern (old "<21st November> Letter AWC" or new "<12th
+    // December 2026> AWC - <subject>"), is stale state from an
+    // earlier session, not a name Charuka typed — resume following
+    // the letter.
+    if (!docNameAuto && (!st.docName || !st.docName.trim() ||
+        /^\d{1,2}(st|nd|rd|th) [A-Z][a-z]+ (Letter AWC|\d{4} AWC( - .+)?)( \(\d+\))?$/.test(st.docName.trim()))) {
       docNameAuto = true;
     }
     docNameInput.value = docNameAuto ? defaultDocName() : (st.docName || defaultDocName());
