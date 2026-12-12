@@ -234,7 +234,7 @@
     try { frags = collectLineHtml(letterBodyRendered); } catch (e) { return ''; }
     const parsed = frags.map(frag => {
       if (frag.includes('page-break-marker')) return null;
-      if (!/<(b|strong|u)[\s>]/i.test(frag)) return null;
+      if (!/<(b|strong|u)[\s>]/i.test(frag) && !/font-weight|text-decoration/i.test(frag)) return null;
       const segs = fragmentSegments(frag).filter(s => s.text && s.text.trim());
       return segs.length ? segs : null;
     });
@@ -740,6 +740,15 @@
           if (tag === 'B' || tag === 'STRONG') f.bold = true;
           if (tag === 'I' || tag === 'EM') f.italic = true;
           if (tag === 'U') f.underline = true;
+          // Some browsers apply manual formatting as inline styles
+          // instead of tags — recognise those too.
+          if (ch.style) {
+            const fw = ch.style.fontWeight;
+            if (fw === 'bold' || fw === 'bolder' || parseInt(fw, 10) >= 600) f.bold = true;
+            if (ch.style.fontStyle === 'italic') f.italic = true;
+            const td = (ch.style.textDecorationLine || ch.style.textDecoration || '');
+            if (td.includes('underline')) f.underline = true;
+          }
           const col = elementColor(ch);
           if (col) f.color = col;
           if (ch.classList && ch.classList.contains('en-text')) f.latin = true;
@@ -1246,6 +1255,7 @@
 
   letterBodyRendered.addEventListener('input', () => {
     if (previewView === 'exact') buildExactPreview();
+    refreshDocName();
   });
 
   function setLetterAlign(align) {
@@ -1306,6 +1316,13 @@
           if (tag === 'B' || tag === 'STRONG') f.bold = true;
           if (tag === 'I' || tag === 'EM') f.italic = true;
           if (tag === 'U') f.underline = true;
+          if (ch.style) {
+            const fw = ch.style.fontWeight;
+            if (fw === 'bold' || fw === 'bolder' || parseInt(fw, 10) >= 600) f.bold = true;
+            if (ch.style.fontStyle === 'italic') f.italic = true;
+            const td = (ch.style.textDecorationLine || ch.style.textDecoration || '');
+            if (td.includes('underline')) f.underline = true;
+          }
           const col = elementColor(ch);
           if (col) f.color = col;
           if (ch.classList && ch.classList.contains('en-text')) f.latin = true;
