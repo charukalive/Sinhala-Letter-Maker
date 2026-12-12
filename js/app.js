@@ -338,6 +338,13 @@
     const cont = document.getElementById('chkContHeader');
     if (cont && typeof st.contHeader === 'boolean') cont.checked = st.contHeader;
     if (typeof st.docNameAuto === 'boolean') docNameAuto = st.docNameAuto;
+    // Self-heal: a saved name that matches the automatic pattern
+    // (old "<21st November> Letter AWC" or new "<12th December 2026>
+    // AWC - <subject>") is a stale auto name from an earlier session,
+    // not a name Charuka typed — resume following the letter.
+    if (!docNameAuto && st.docName && /^\d{1,2}(st|nd|rd|th) [A-Z][a-z]+ (Letter AWC|\d{4} AWC( - .+)?)( \(\d+\))?$/.test(st.docName.trim())) {
+      docNameAuto = true;
+    }
     docNameInput.value = docNameAuto ? defaultDocName() : (st.docName || defaultDocName());
     letterBodyRendered.style.fontSize = letterSizePt + 'pt';
     letterTrailing.style.fontSize = letterSizePt + 'pt';
